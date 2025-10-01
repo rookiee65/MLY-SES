@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <title>MLY SES HARMANLAYICI</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      text-align: center;
+      padding: 40px;
+      background: linear-gradient(135deg, #1d2671, #c33764);
+      color: #fff;
+    }
+    h1 {
+      margin-bottom: 10px;
+      font-size: 2.5em;
+      text-shadow: 2px 2px 8px rgba(0,0,0,0.4);
+    }
+    h2 {
+      margin-bottom: 30px;
+      font-weight: normal;
+      font-size: 1.5em;
+      color: #ffdd57;
+    }
+    .container {
+      display: flex;
+      justify-content: center;
+      gap: 25px;
+      flex-wrap: wrap;
+      max-width: 1200px;
+      margin: auto;
+    }
+    .box {
+      flex: 1 1 300px;
+      background: linear-gradient(135deg, #ffffff, #f0f0f0);
+      color: #333;
+      border-radius: 20px;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.25);
+      padding: 25px;
+      transition: all 0.3s ease;
+    }
+    .box:hover {
+      transform: translateY(-10px) scale(1.03);
+      box-shadow: 0 12px 25px rgba(0,0,0,0.35);
+    }
+    h3 { margin-bottom: 15px; color: #444; }
+    input[type="file"] { margin: 10px 0; }
+    /* Slider stilleri */
+    input[type="range"] {
+      -webkit-appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 5px;
+      background: linear-gradient(90deg, #ff416c, #ff4b2b);
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #fff;
+      border: 2px solid #ff416c;
+      cursor: pointer;
+      transition: 0.3s;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.2);
+      background: #ff4b2b;
+    }
+    /* Butonlar */
+    button {
+      padding: 14px 30px;
+      margin: 20px 10px 0 10px;
+      border: none;
+      border-radius: 10px;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+    }
+    button:hover { transform: translateY(-3px); }
+    button:active { transform: translateY(0px); }
+    button:nth-child(1) { background: linear-gradient(135deg, #00c6ff, #0072ff); color: white; }
+    button:nth-child(2) { background: linear-gradient(135deg, #ff416c, #ff4b2b); color: white; }
+    button:nth-child(3) { background: linear-gradient(135deg, #11998e, #38ef7d); color: white; }
+
+    /* Teşekkür mesajı */
+    #thankyou {
+      display: none;
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      background: rgba(0,0,0,0.9);
+      color: #fff;
+      font-size: 2em;
+      font-weight: bold;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      z-index: 9999;
+      text-align: center;
+      padding: 20px;
+    }
+    #thankyou button.close-btn {
+      position: absolute;
+      top: 20px;
+      right: 20px;
+      background: transparent;
+      border: none;
+      font-size: 30px;
+      color: #fff;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    #thankyou button.close-btn:hover {
+      color: #ff4b2b;
+      transform: scale(1.2);
+    }
+  </style>
+</head>
+<body>
+  <h1>🎶 MLY SES HARMANLAYICI</h1>
+  <h2>Hoşgeldiniz</h2>
+
+  <div class="container">
+    <div class="box">
+      <h3>Ses 1</h3>
+      <input type="file" id="audio1" accept="audio/*"><br>
+      <label>Ses Seviyesi</label>
+      <input type="range" id="vol1" min="0" max="1" step="0.01" value="0.5">
+    </div>
+    <div class="box">
+      <h3>Ses 2</h3>
+      <input type="file" id="audio2" accept="audio/*"><br>
+      <label>Ses Seviyesi</label>
+      <input type="range" id="vol2" min="0" max="1" step="0.01" value="0.5">
+    </div>
+    <div class="box">
+      <h3>Ses 3</h3>
+      <input type="file" id="audio3" accept="audio/*"><br>
+      <label>Ses Seviyesi</label>
+      <input type="range" id="vol3" min="0" max="1" step="0.01" value="0.5">
+    </div>
+  </div>
+  <div>
+    <button onclick="startMix()">▶ Sesleri Harmanla</button>
+    <button onclick="stopMix()">⏹ Durdur</button>
+    <button onclick="downloadMix()">⬇ İndir</button>
+  </div>
+
+  <!-- Teşekkür mesajı -->
+  <div id="thankyou">
+    <button class="close-btn" onclick="closeThankyou()">✖</button>
+    Bizi tercih ettiğiniz için teşekkürler! 🙏
+  </div>
+
+  <script>
+    let audioCtx;
+    let sources = [];
+    let gainNodes = [];
+    let dest;
+    let mediaRecorder;
+    let recordedChunks = [];
+
+    async function startMix() {
+      stopMix(); 
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      dest = audioCtx.createMediaStreamDestination();
+
+      const files = [
+        document.getElementById("audio1").files[0],
+        document.getElementById("audio2").files[0],
+        document.getElementById("audio3").files[0]
+      ];
+
+      for (let i = 0; i < files.length; i++) {
+        if (files[i]) {
+          const arrayBuffer = await files[i].arrayBuffer();
+          const audioBuffer = await audioCtx.decodeAudioData(arrayBuffer);
+          const source = audioCtx.createBufferSource();
+          source.buffer = audioBuffer;
+
+          const gainNode = audioCtx.createGain();
+          gainNode.gain.value = document.getElementById("vol" + (i+1)).value;
+
+          source.connect(gainNode).connect(dest);
+          source.connect(gainNode).connect(audioCtx.destination);
+
+          document.getElementById("vol" + (i+1)).addEventListener("input", (e) => {
+            gainNode.gain.value = e.target.value;
+          });
+
+          sources.push(source);
+          gainNodes.push(gainNode);
+        }
+      }
+
+      mediaRecorder = new MediaRecorder(dest.stream);
+      recordedChunks = [];
+      mediaRecorder.ondataavailable = e => recordedChunks.push(e.data);
+      mediaRecorder.start();
+
+      sources.forEach(s => s.start());
+    }
+
+    function stopMix() {
+      if (sources.length > 0) {
+        sources.forEach(s => { try { s.stop(); } catch(e){} });
+        sources = [];
+      }
+      if (mediaRecorder && mediaRecorder.state !== "inactive") {
+        mediaRecorder.stop();
+      }
+    }
+
+    function downloadMix() {
+      if (recordedChunks.length === 0) {
+        alert("Henüz bir kayıt yok!");
+        return;
+      }
+      const blob = new Blob(recordedChunks, { type: 'audio/webm' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "mix.webm";
+      a.click();
+      URL.revokeObjectURL(url);
+
+      // Teşekkür mesajını göster
+      document.getElementById("thankyou").style.display = "flex";
+    }
+
+    function closeThankyou() {
+      document.getElementById("thankyou").style.display = "none";
+    }
+  </script>
+</body>
+</html>
